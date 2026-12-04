@@ -60,9 +60,6 @@ in
     mkDeclaration
     isFieldDeclaration
     fieldDeclarationsIn
-    ref
-    isRef
-    refsIn
     ;
   inherit (refGraphModule) refGraph assertAcyclic renderCycles;
   inherit (resolve) resolveOne resolveAll;

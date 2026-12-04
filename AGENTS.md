@@ -31,7 +31,7 @@ Quoted text is the owner's own `flake.nix` `description` field, verbatim.
 
 ## Exports
 
-Two entries, both yielding the same fifteen names (twelve live, three retired).
+Two entries, both yielding the same twelve names.
 
 - **Flake**: `inputs.gen-settings.lib` — `flake.nix` applies `import ./.` (the root entry below, L3) to `gen-prelude.lib`, `gen-algebra.lib`, `gen-bind.lib`, `gen-graph.lib` (as `graph`), `gen-schema.lib` (as `schema`), `gen-types.lib` (as `types`) and `gen-identity.lib` (as `identity`) — the formal names now equal the roster keys (L2), matching every other gen-\* library's own `lib/default.nix` convention.
 - **Root `default.nix`** (non-flake): a **function** — `import ./. { }` — whose named parameters (`prelude`, `algebra`, `bind`, `graph`, `schema`, `types`, `identity`) default to the `ci/flake.lock` pins and may each be overridden. An eighth formal on that same root, `wire ? { deps, resolve, lock }: import ./lib deps`, is the seam that hands this exact parameter set to `./lib` as `deps`, and the shim's only outward channel besides: a formal is an INPUT channel and cannot carry a value out, so the lock-parameterised `follows` resolver rides out on the same record. Overriding `wire` is how a cell reads the shim's own formal-to-path map AND its own resolver, with nothing fetched, no path restated and no fold transcribed — which is why the `follows` rule is declared exactly once in this repository, in `default.nix`. The pin source is `ci/flake.lock`, not the root `flake.lock`.
@@ -52,9 +52,6 @@ Two entries, both yielding the same fifteen names (twelve live, three retired).
 | `mkDeclaration`       | `aspectEntry -> [string] -> { __genSchemaFieldDeclaration = true; aspect; path; }` — E6 fires here, then `schema.mkFieldDeclaration` builds the record                                                                                       |
 | `isFieldDeclaration`  | `any -> bool` — `schema.isFieldDeclaration`, re-exported unchanged                                                                                                                                                                           |
 | `fieldDeclarationsIn` | `any -> [ { at; aspect; path; } ]` — `schema.fieldDeclarationsIn`, re-exported unchanged (deep structural scan; `at` is the subpath within the scanned value). **Throws** on a function in a scanned position, at any depth, ref-free or not |
-| `ref`                 | retired: a published `throw` naming `mkDeclaration` (den-hoag-2zjg1); reaching it refuses, catchably                                                                                                                                         |
-| `isRef`               | retired: a published `throw` naming `isFieldDeclaration` (den-hoag-2zjg1); reaching it refuses, catchably                                                                                                                                    |
-| `refsIn`              | retired: a published `throw` naming `fieldDeclarationsIn` (den-hoag-2zjg1); reaching it refuses, catchably                                                                                                                                   |
 
 **Static dependency graph** — `lib/graph.nix`
 
@@ -204,7 +201,7 @@ nix eval --json .#lib --apply 'builtins.attrNames'
 Current output (verbatim, re-run at `10a1cc3`):
 
 ```json
-["assembleHost","assertAcyclic","fieldDeclarationsIn","injectAspectSettings","isFieldDeclaration","isRef","mkDeclaration","mkSchema","ref","refGraph","refsIn","renderAddress","renderCycles","resolveAll","resolveOne"]
+["assembleHost","assertAcyclic","fieldDeclarationsIn","injectAspectSettings","isFieldDeclaration","mkDeclaration","mkSchema","refGraph","renderAddress","renderCycles","resolveAll","resolveOne"]
 ```
 
 The export surface is flat — there is no nested namespace. **This block is one half of a relation, not a standalone figure**: the non-flake entry must produce the *same* list, so the two commands check each other and a divergence on either side is visible without consulting anything external.

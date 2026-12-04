@@ -250,11 +250,10 @@ in
       expected = true;
     };
 
-    # The three retired names are published throws: reaching each refuses CATCHABLY, and the live
-    # control beside them is each replacement answering. WHICH refusal fired, naming the replacement,
-    # is pinned at the root seam by the harness-generated `root-surface-retired.test-retired-*`.
-    test-old-names-refused-catchably = {
-      expr = builtins.mapAttrs (_: n: !(throws genSettings.${n})) {
+    # The three old names are no published names (den-hoag-ufv7b), and the live control beside them
+    # is each replacement published.
+    test-old-names-are-no-names = {
+      expr = builtins.mapAttrs (_: n: genSettings ? ${n}) {
         ref = "ref";
         isRef = "isRef";
         refsIn = "refsIn";
