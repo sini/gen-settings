@@ -33,7 +33,7 @@ in
   #   "aspect(theme#a1b2c3d4).font"       (aspect + field)
   #   "aspect(theme#a1b2c3d4).font.mono"  (aspect + field-headed path)
   #
-  # OPTIONS FIRST, THEN THE ASPECT (den-hoag-7gp66 P2, rules 2 and 4): the two optional fields leave
+  # OPTIONS FIRST, THEN THE ASPECT (rules 2 and 4): the two optional fields leave
   # for one closed options set, a `prelude.door` refused by name and catchably at `renderAddress
   # opts`'s own WHNF; the aspect is the subject, positional and last, so `renderAddress { field; }`
   # is a renderer mapped over aspects.

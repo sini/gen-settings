@@ -40,7 +40,7 @@
 }:
 let
   # gen-prelude's refusal text, composed with this library's own literal door, field and accepted
-  # set (den-hoag-7jltk): every assertion kept, none of gen-prelude's wording copied.
+  # set: every assertion kept, none of gen-prelude's wording copied.
   inherit (prelude) refusals escapeRegex;
   inherit (genSettings)
     mkDeclaration
@@ -320,7 +320,7 @@ in
       };
     };
 
-    # E7's IDENTITY ARM — den-hoag-dz8j. `resolveAll` indexed the batch twice, under two
+    # E7's IDENTITY ARM. `resolveAll` indexed the batch twice, under two
     # different keys (display key for the output, `id_hash` for the fold), and assumed the two
     # indexings were bijective without deriving or enforcing it. Two members sharing one
     # `id_hash` under distinct display keys passed the display-key E7 check and collided in the
@@ -468,7 +468,7 @@ in
       };
     };
 
-    # THE DOOR-CHECK BYTES (den-hoag-7gp66 P2) — R6's naming, pinned per door step. `ci/tests/door-checks.nix`
+    # THE DOOR-CHECK BYTES — R6's naming, pinned per door step. `ci/tests/door-checks.nix`
     # pins that each step's violations are refused catchably AT ITS OWN APPLICATION; a boolean cannot
     # see WHICH refusal fired, so WHICH is pinned here, composed through gen-prelude's own `refusals`
     # with this library's literal door, fields and accepted set.

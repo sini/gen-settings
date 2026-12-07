@@ -193,7 +193,7 @@ in
   # Standalone resolver: takes an external address-resolver (default throws E4). Rich batch-level
   # ref addressing (E4/E5) lives in resolveAll, where the batch/graph context exists.
   #
-  # OPTIONS FIRST, THEN THE OPERANDS (den-hoag-7gp66 P2, rules 2 and 4): `resolveRef` and `strict`
+  # OPTIONS FIRST, THEN THE OPERANDS (rules 2 and 4): `resolveRef` and `strict`
   # leave for one closed options set, a `prelude.door` refused by name and catchably at `resolveOne
   # opts`'s own WHNF. The schema is configuration and the layers are the subject folded against it,
   # so `resolveOne { } schema` is a resolver mapped over layer stacks.
@@ -245,7 +245,7 @@ in
   # knot-ties by id_hash; laziness supplies evaluation order, static acyclicity guarantees
   # productivity (no toposort needed or performed).
   #
-  # POSITIONAL (den-hoag-7gp66 P2, rule 4): the one required field is the operand itself, so its
+  # POSITIONAL (rule 4): the one required field is the operand itself, so its
   # arity is structural and the P1 `checkRequired` retires.
   resolveAll =
     batch:
@@ -261,7 +261,7 @@ in
       # The batch grouped by IDENTITY — the one index. `raws` is built from it and the E7
       # identity refusal below reads it, so a keying change cannot leave the guard behind (the
       # display axis and the identity axis were previously two independently-derived indexes with
-      # an assumed, unenforced bijection between them — den-hoag-dz8j). ADR-0016 leaves how two
+      # an assumed, unenforced bijection between them). ADR-0016 leaves how two
       # members at one identity COMPOSE unsettled (premise-document OPEN 2.C); refusing by name
       # decides nothing about that and is the arm it names as available, so this collapses to a
       # named E7 rather than a silent first-wins fold or an invented precedence rule. It is also
@@ -385,10 +385,10 @@ in
       # this is byte-identical to theGraph on every acyclic batch and is the one view of validity
       # `.value` already gates on (:242/:323 above). Returning theGraph here let `.graph` deepSeq
       # clean on a batch whose `.value` throws E3 — two views of one result disagreeing about
-      # validity (den-hoag-yk07).
+      # validity.
       #
       # `gate`, not `checkedGraph` bare: E7 (either arm) must refuse `.graph` too, or a consumer
-      # gating on `.graph` alone passes a batch `.value` rejects — den-hoag-yk07's exact class,
+      # gating on `.graph` alone passes a batch `.value` rejects — the same two-views class,
       # surviving on the E7 axis until this line. `resolveAll` returns exactly `{ value;
       # provenance; graph; }`, and EVERY one of the three routes through `gate` — a fourth
       # accessor added later without it silently reopens this defect.

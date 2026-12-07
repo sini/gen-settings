@@ -331,7 +331,7 @@ in
       expected = false;
     };
 
-    # den-hoag-yk07 — `.graph` is a SECOND view of the same result `.value` gates on, and both must
+    # `.graph` is a SECOND view of the same result `.value` gates on, and both must
     # agree about validity. Before the fix this cell was the bug's own witness: `.value` throws E3
     # on this cyclic batch (test-forced-throws above) while `.graph` deepSeq'd clean, because
     # resolveAll returned the unchecked `theGraph` rather than `checkedGraph` under this accessor.

@@ -52,7 +52,7 @@ in
   #   aspect  — registry entry carrying id_hash (the declaring identity)
   #   fields  — { <bare-key> = { default; merge ? "replace"; }; }
   #
-  # POSITIONAL (den-hoag-7gp66 P2, rule 4): both fields are operands, the declaring aspect first and
+  # POSITIONAL (rule 4): both fields are operands, the declaring aspect first and
   # the fields it declares, the subject, last; their arity is structural, so the P1 `checkRequired`
   # retires and `mkSchema aspect` is a schema constructor for one aspect.
   mkSchema =

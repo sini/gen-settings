@@ -13,7 +13,7 @@
 # goldens live in `ci/tests-error.nix` on `flake.testsError`. `renderAddress`, which every addressed
 # message composes, is pinned arm by arm in `ci/tests/address-rendering.nix`; E3's rendered cycles are
 # pinned by the `renderCycles` goldens in `ci/tests/static-graph.nix` (T5). E7's identity arm has a
-# byte golden too, `ci/tests-error.nix`'s `identity-collapse` suite (den-hoag-dz8j) — a boolean cell
+# byte golden too, `ci/tests-error.nix`'s `identity-collapse` suite — a boolean cell
 # cannot discriminate it from the pre-existing display-key arm. E2 and E7's display-key arm still
 # have no byte golden anywhere — their text is held by nothing but the code that writes it.
 {
@@ -250,7 +250,7 @@ in
       expected = true;
     };
 
-    # The three old names are no published names (den-hoag-ufv7b), and the live control beside them
+    # The three old names are no published names, and the live control beside them
     # is each replacement published.
     test-old-names-are-no-names = {
       expr = builtins.mapAttrs (_: n: genSettings ? ${n}) {

@@ -56,7 +56,7 @@ let
   # content reads `settings.<key>.<field>`. gen-bind's default `bindWins` shadows stray same-named
   # module args; lib/config/pkgs still flow from the module system (never injected).
   #
-  # THREE STEPS (den-hoag-7gp66 P2, rules 2, 4 and the keyed-record ruling v1.3):
+  # THREE STEPS (rules 2, 4 and the keyed-record ruling v1.3):
   #   · the OPTIONS, one closed set first, a `prelude.door` refused by name and catchably at
   #     `injectAspectSettings opts`'s own WHNF;
   #   · `aspect` and `settings`, two configuration operands with no natural order between them (the
@@ -121,7 +121,7 @@ let
   # and merges once. Duplicate settingsKey within one call is E8 (a module would otherwise be
   # silently dropped by attrset collision — the failure identity keying exists to prevent).
   #
-  # THREE STEPS (den-hoag-7gp66 P2; K1, 2026-09-27, names `entity` the subject): the one option,
+  # THREE STEPS (2026-09-27, names `entity` the subject): the one option,
   # `bindings`, leaves for a closed options set (a `prelude.door`); `class` and `aspects`, two
   # configuration operands with no natural order, are ONE keyed open record (the v1.3 ruling), its
   # missing field refused by name at its application and `bindings` given on it refused by name
