@@ -172,6 +172,24 @@ let
 in
 {
   config = {
+    # An unknown root argument is refused by name before `forced` resolves anything, so the throwing
+    # `src` is never reached.
+    flake.testsError.root-entry.test-an-unknown-root-argument-is-refused-by-name-before-any-dependency = {
+      expr = builtins.deepSeq (import ../default.nix {
+        inherit prelude;
+        src = _: throw "tests-error rootPlanted: a dependency was resolved before the check";
+        bogus = 1;
+      }) true;
+      expectedError.msg =
+        "^"
+        + prelude.escapeRegex (
+          prelude.refusals.unknownOption "gen-settings" (builtins.attrNames (
+            builtins.functionArgs (import ../default.nix)
+          )) "bogus"
+        )
+        + "$";
+    };
+
     flake.testsError.ref-refusal = {
       # E6 fires at application time, before `schema.mkFieldDeclaration` is reached, so the call itself is
       # the force point and no accessor is needed to reach the throw.
