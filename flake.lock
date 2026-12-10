@@ -83,11 +83,11 @@
         "gen-prelude": "gen-prelude"
       },
       "locked": {
-        "lastModified": 1796891832,
-        "narHash": "sha256-Zuo0C/2ZBg0TmgqaTLcnHhTFf36LSS7FfqRXQjGfCDY=",
+        "lastModified": 1796909076,
+        "narHash": "sha256-N5dldK0pE63w6Dr9qbHLkz4fV/3FUGF/TJbXH5ZsF7o=",
         "owner": "sini",
         "repo": "gen-bind",
-        "rev": "318f5784d8b4d1d30634431e7d3d2b2c4544f8a0",
+        "rev": "a9a84d0ec57544e687eec408fe81259aa995d936",
         "type": "github"
       },
       "original": {
