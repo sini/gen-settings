@@ -314,6 +314,19 @@ in
       # E5 — target present, path component missing. The source endpoint renders a FIELD and the
       # target endpoint renders a PATH, so this one message exercises two different arms of
       # `renderAddress` in two positions, and the golden pins which is which.
+      test-recursive-ref-to-a-non-set-message = {
+        expr =
+          (resolveOne { resolveRef = _: "mono"; } (mkSchema terminal {
+            opts = {
+              default = { };
+              merge = "recursive";
+            };
+          }) [ (fx.mkLayer { value.opts = mkDeclaration theme [ "font" ]; }) ]).value.opts;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^${escapeRegex "gen-settings: cannot fold a reference into the 'recursive' field aspect(terminal#e5f6a7b8).opts: aspect(theme#a1b2c3d4).font resolves to a value of type 'string', and a 'recursive' field folds attribute sets"}$";
+        };
+      };
       test-e5-bad-path-message = {
         expr = (resolveAll batchE5).value.theme.f;
         expectedError = {

@@ -54,7 +54,9 @@ let
   };
 
   # Deep ref substitution. Refs are merge-atomic (§2.2): a ref is replaced wholesale, never
-  # merged into — so fold-then-substitute equals folding pre-substituted inputs (L3).
+  # merged into — so fold-then-substitute equals folding pre-substituted inputs (L3). The one ref
+  # that is no unit of its fold is a whole contribution to a `recursive` field, whose units are the
+  # keys of the value it stands for: `foldResolved` takes it.
   #
   # ★ THE DISPATCH IS TOTAL, AND IT REFUSES WHAT THE SCAN REFUSES. `fieldDeclarationsIn` derives the dependency
   #   graph and its domain is data: a function in a scanned position is refused there, never
@@ -130,7 +132,7 @@ let
     } entry.value;
   };
 
-  # Raw (ref-inert) value fold + refined provenance + attr-name-level strict scan.
+  # The value fold with its refs substituted + refined provenance + attr-name-level strict scan.
   foldMember =
     {
       schema,
@@ -166,6 +168,46 @@ let
         entryTransform = refineEntry schema.aspect resolverFor;
       };
 
+      # A `recursive` field one of whose contributions IS a ref: the raw fold laid the ref's own
+      # record over the other keys, so the field folds again over its resolved contributions, which is
+      # L3's other side. That result is final: substituting into it would rewrite another aspect's
+      # value. Provenance keeps the raw contributions. A default no layer contributes to is not folded,
+      # so there the ref stands for any value.
+      foldResolved =
+        field:
+        let
+          contributions = filter (l: l.value ? ${field}) layers;
+          at = {
+            inherit (schema) aspect;
+            inherit field;
+          };
+          resolve = resolverFor field;
+          resolved =
+            c:
+            if !(isFieldDeclaration c) then
+              substDeep resolve at c
+            else
+              let
+                r = resolve { inherit (c) aspect path; };
+              in
+              if isAttrs r && !(isFieldDeclaration r) then
+                r
+              else
+                throw "gen-settings: cannot fold a reference into the 'recursive' field ${renderAt at}: ${
+                  renderAt { inherit (c) aspect path; }
+                } resolves to ${
+                  if isAttrs r then "another reference" else "a value of type '${typeOf r}'"
+                }, and a 'recursive' field folds attribute sets";
+        in
+        if contributions == [ ] then
+          substDeep resolve at schema.defaults.${field}
+        else
+          (algebra.record.foldLayers {
+            strategies.${field} = "recursive";
+            defaults.${field} = resolved schema.defaults.${field};
+            layers = map (l: { ${field} = resolved l.value.${field}; }) contributions;
+          }).${field};
+
       # Strict mode: an undeclared contribution is E2, fired when the result spine is first
       # forced (mirrors the L8 timing discipline); contribution values are never forced by it.
       guard =
@@ -181,7 +223,17 @@ let
           x;
     in
     {
-      rawValue = guard folded.value;
+      # The marker survives `//`, so the raw fold itself says whether a ref was folded in whole.
+      value = mapAttrs (
+        field: v:
+        if (schema.strategies.${field} or "replace") == "recursive" && isFieldDeclaration v then
+          foldResolved field
+        else
+          substDeep (resolverFor field) {
+            inherit (schema) aspect;
+            inherit field;
+          } v
+      ) (guard folded.value);
       provenance = guard folded.provenance;
       inherit violations;
     };
@@ -226,14 +278,7 @@ in
           };
         in
         {
-          value = mapAttrs (
-            field: v:
-            substDeep resolveRef {
-              inherit (schema) aspect;
-              inherit field;
-            } v
-          ) m.rawValue;
-          inherit (m) provenance;
+          inherit (m) value provenance;
         }
       );
 
@@ -258,7 +303,7 @@ in
       theGraph = refGraph batch;
       checkedGraph = assertAcyclic theGraph;
 
-      # The batch grouped by IDENTITY — the one index. `raws` is built from it and the E7
+      # The batch grouped by IDENTITY — the one index. `folds` is built from it and the E7
       # identity refusal below reads it, so a keying change cannot leave the guard behind (the
       # display axis and the identity axis were previously two independently-derived indexes with
       # an assumed, unenforced bijection between them). ADR-0016 leaves how two
@@ -270,25 +315,22 @@ in
       byIdentity = prelude.groupBy (m: m.schema.aspect.id_hash) keyed;
       dupIdentities = filter (h: length byIdentity.${h} > 1) (attrNames byIdentity);
 
-      # Raw folds keyed by aspect id_hash (ref routing is by identity, never by display key).
+      # Folds keyed by aspect id_hash (ref routing is by identity, never by display key).
       # `head ms` keeps today's first-wins behaviour on every non-colliding batch byte-identical —
       # the collapsed intermediate still forms on a colliding batch, but is unreachable because
       # every accessor below routes through `gate`, which refuses first via `dupIdentities`.
-      raws = mapAttrs (
+      folds = mapAttrs (
         _h: ms:
         let
           m = head ms;
         in
-        {
-          member = m;
-          raw = foldMember {
-            inherit (m) schema layers;
-            strict = m.strict or true;
-            # Knot-tied: the resolver reaches back through `raws`, and nothing forces it until
-            # an entry's own value is forced — by which point `raws` is the value we came
-            # through. The fold's non-interference law is what keeps that from being a cycle.
-            resolverFor = resolveRefFrom m.schema.aspect;
-          };
+        foldMember {
+          inherit (m) schema layers;
+          strict = m.strict or true;
+          # Knot-tied: the resolver reaches back through `folds`, and nothing forces it until
+          # an entry's own value is forced — by which point `folds` is the value we came
+          # through. The fold's non-interference law is what keeps that from being a cycle.
+          resolverFor = resolveRefFrom m.schema.aspect;
         }
       ) byIdentity;
 
@@ -300,7 +342,7 @@ in
           path,
         }:
         let
-          entry = raws.${aspect.id_hash} or null;
+          entry = folds.${aspect.id_hash} or null;
         in
         if entry == null then
           throw "gen-settings: unresolved ref (E4): ${
@@ -332,19 +374,10 @@ in
             }: component '${comp}' not present in the resolved value"
         ) rootVal path;
 
-      resolvedValueOf =
-        h:
-        let
-          e = raws.${h};
-          inherit (e.member.schema) aspect;
-        in
-        mapAttrs (
-          field: v: substDeep (resolveRefFrom aspect field) { inherit aspect field; } v
-        ) e.raw.rawValue;
+      resolvedValueOf = h: folds.${h}.value;
 
-      # The counterpart of resolvedValueOf: the fold already emitted the refined chains, so this
-      # is the read, not a second pass over them.
-      resolvedProvOf = h: raws.${h}.raw.provenance;
+      # The fold already emitted the refined chains, so this is the read, not a second pass over them.
+      resolvedProvOf = h: folds.${h}.provenance;
 
       # Definition-time gate at first force of the result: E7 (display key, then identity), then
       # acyclicity (which also forces every contribution to WHNF via the graph scan), then the

@@ -115,9 +115,182 @@ let
       };
     })
   ];
+
+  # ── a ref as a WHOLE contribution to a recursive field ──
+  # `opts` of terminal over the target `{ b = 2; path = "p"; }`: `path` is also a key of the ref's own record.
+  target = {
+    b = 2;
+    path = "p";
+  };
+  whole = mkDeclaration theme [ "opts" ];
+  recField =
+    aspect: default:
+    mkSchema aspect {
+      opts = {
+        inherit default;
+        merge = "recursive";
+      };
+    };
+  layersOf = map (
+    opts:
+    fx.mkLayer {
+      value = { inherit opts; };
+    }
+  );
+  themeMember = {
+    schema = mkSchema theme { opts.default = target; };
+    layers = [ ];
+  };
+  # The field through both resolvers, beside gen-algebra's fold of the same contributions with each
+  # whole ref replaced by its target.
+  wholeRef =
+    default: contributions:
+    let
+      schema = recField fx.aspects.terminal default;
+      layers = layersOf contributions;
+      known = c: if genSettings.isFieldDeclaration c then target else c;
+    in
+    {
+      one = (resolveOne { resolveRef = _: target; } schema layers).value.opts;
+      all =
+        (genSettings.resolveAll [
+          { inherit schema layers; }
+          themeMember
+        ]).value.terminal.opts;
+      presubstituted =
+        (foldLayers {
+          inherit (schema) strategies;
+          defaults.opts = known default;
+          layers = map (c: { opts = known c; }) contributions;
+        }).opts;
+    };
+  agreeOn = v: {
+    one = v;
+    all = v;
+    presubstituted = v;
+  };
+  resolvesTo =
+    value: default: contributions:
+    builtins.tryEval (
+      builtins.deepSeq
+        (resolveOne { resolveRef = _: value; } (recField fx.aspects.terminal default) (
+          layersOf contributions
+        )).value.opts
+        true
+    );
 in
 {
   flake.tests.declaration-substitution = {
+    # RED (the raw fold, substituted afterwards): `target` alone, `a` and `c` lost.
+    test-recursive-whole-ref-in-a-layer-keeps-the-other-keys = {
+      expr = wholeRef { a = 1; } [
+        whole
+        { c = 3; }
+      ];
+      expected = agreeOn {
+        a = 1;
+        b = 2;
+        c = 3;
+        path = "p";
+      };
+    };
+    # RED: the more specific layer loses to the referenced default.
+    test-recursive-whole-ref-default-yields-to-a-later-layer = {
+      expr = wholeRef whole [ { b = 9; } ];
+      expected = agreeOn {
+        b = 9;
+        path = "p";
+      };
+    };
+    # RED: a later key `path` lands in the ref's own record and redirects it.
+    test-recursive-later-key-never-redirects-a-whole-ref = {
+      expr = wholeRef whole [ { path = [ "other" ]; } ];
+      expected = agreeOn {
+        b = 2;
+        path = [ "other" ];
+      };
+    };
+    # Refs at sub-keys beside a whole ref, one shadowed: only the survivor is followed.
+    test-recursive-subkey-refs-beside-a-whole-ref = {
+      expr =
+        (resolveOne
+          {
+            resolveRef =
+              { path, ... }:
+              if path == [ "opts" ] then
+                target
+              else if path == [ "gone" ] then
+                sentinelRef {
+                  aspect = theme;
+                  inherit path;
+                }
+              else
+                "R:${lib.concatStringsSep "." path}";
+          }
+          (recField fx.aspects.terminal { a = mkDeclaration theme [ "gone" ]; })
+          (layersOf [
+            whole
+            {
+              a = 1;
+              d = mkDeclaration theme [ "x" ];
+            }
+          ])
+        ).value.opts;
+      expected = target // {
+        a = 1;
+        d = "R:x";
+      };
+    };
+    # The resolved value is final: data a resolver hands back is not substituted again, here a function,
+    # which substitution refuses.
+    test-recursive-whole-ref-value-is-not-substituted-again = {
+      expr = (
+        (resolveOne { resolveRef = _: { f = x: x + 1; }; } (recField fx.aspects.terminal {
+          a = 1;
+        }) (layersOf [ whole ])).value.opts.f
+          1
+      );
+      expected = 2;
+    };
+    # Provenance reads the contributions as written: one entry each, the ref's own with its hop.
+    test-recursive-whole-ref-provenance = {
+      expr =
+        map
+          (e: {
+            inherit (e) value;
+            hops = map (r: r.path) e.refs;
+          })
+          (resolveOne { resolveRef = _: target; } (recField fx.aspects.terminal { a = 1; }) (layersOf [
+            whole
+            { c = 3; }
+          ])).provenance.opts;
+      expected = [
+        {
+          value.a = 1;
+          hops = [ ];
+        }
+        {
+          value = target;
+          hops = [ [ "opts" ] ];
+        }
+        {
+          value.c = 3;
+          hops = [ ];
+        }
+      ];
+    };
+    # A target that is no attribute set cannot fold; a default no layer contributes to is not folded.
+    test-recursive-whole-ref-to-a-non-set = {
+      expr = {
+        folded = (resolvesTo "mono" { a = 1; } [ whole ]).success;
+        unfolded =
+          (resolveOne { resolveRef = _: "mono"; } (recField fx.aspects.terminal whole) [ ]).value.opts;
+      };
+      expected = {
+        folded = false;
+        unfolded = "mono";
+      };
+    };
     # ref in a default resolves during the fold.
     test-default-ref-resolves = {
       expr = resDefaultRef.value.font;
