@@ -54,9 +54,9 @@ let
   };
 
   # Deep ref substitution. Refs are merge-atomic (§2.2): a ref is replaced wholesale, never
-  # merged into — so fold-then-substitute equals folding pre-substituted inputs (L3). The one ref
-  # that is no unit of its fold is a whole contribution to a `recursive` field, whose units are the
-  # keys of the value it stands for: `foldResolved` takes it.
+  # merged into — so fold-then-substitute equals folding pre-substituted inputs (L3). The refs
+  # that are no unit of their raw fold are whole contributions to a `recursive` or `append`
+  # field, whose units are the keys or elements of the value it stands for: `foldResolved` takes them.
   #
   # ★ THE DISPATCH IS TOTAL, AND IT REFUSES WHAT THE SCAN REFUSES. `fieldDeclarationsIn` derives the dependency
   #   graph and its domain is data: a function in a scanned position is refused there, never
@@ -168,20 +168,22 @@ let
         entryTransform = refineEntry schema.aspect resolverFor;
       };
 
-      # A `recursive` field one of whose contributions IS a ref: the raw fold laid the ref's own
-      # record over the other keys, so the field folds again over its resolved contributions, which is
-      # L3's other side. That result is final: substituting into it would rewrite another aspect's
-      # value. Provenance keeps the raw contributions. A default no layer contributes to is not folded,
-      # so there the ref stands for any value.
+      # A `recursive` or `append` field one of whose contributions (or default, when contributions
+      # exist) IS a ref: `recursive` raw-folds the ref record over other keys, while `append` raw-folds
+      # `++` over a set and aborts. Both fold again over their resolved contributions (L3's other side).
+      # That result is final: substituting into it would rewrite another aspect's value. Provenance
+      # keeps the raw contributions. A default no layer contributes to is not folded, so there the ref
+      # stands for any value.
       foldResolved =
-        field:
+        strategy: field: contributions:
         let
-          contributions = filter (l: l.value ? ${field}) layers;
           at = {
             inherit (schema) aspect;
             inherit field;
           };
           resolve = resolverFor field;
+          expect = if strategy == "recursive" then r: isAttrs r && !(isFieldDeclaration r) else isList;
+          expectKind = if strategy == "recursive" then "attribute sets" else "lists";
           resolved =
             c:
             if !(isFieldDeclaration c) then
@@ -190,20 +192,22 @@ let
               let
                 r = resolve { inherit (c) aspect path; };
               in
-              if isAttrs r && !(isFieldDeclaration r) then
+              if expect r then
                 r
               else
-                throw "gen-settings: cannot fold a reference into the 'recursive' field ${renderAt at}: ${
+                throw "gen-settings: cannot fold a reference into the '${strategy}' field ${renderAt at}: ${
                   renderAt { inherit (c) aspect path; }
                 } resolves to ${
-                  if isAttrs r then "another reference" else "a value of type '${typeOf r}'"
-                }, and a 'recursive' field folds attribute sets";
+                  if isFieldDeclaration r then "another reference" else "a value of type '${typeOf r}'"
+                }, and ${
+                  if strategy == "append" then "an 'append'" else "a 'recursive'"
+                } field folds ${expectKind}";
         in
         if contributions == [ ] then
           substDeep resolve at schema.defaults.${field}
         else
           (algebra.record.foldLayers {
-            strategies.${field} = "recursive";
+            strategies.${field} = strategy;
             defaults.${field} = resolved schema.defaults.${field};
             layers = map (l: { ${field} = resolved l.value.${field}; }) contributions;
           }).${field};
@@ -223,16 +227,32 @@ let
           x;
     in
     {
-      # The marker survives `//`, so the raw fold itself says whether a ref was folded in whole.
+      # The marker survives `//` for `recursive`; for `append`, share the lazy `contributions`
+      # list between `hasWholeRef` and `foldResolved` without forcing `v` (`++` on a set aborts).
       value = mapAttrs (
         field: v:
-        if (schema.strategies.${field} or "replace") == "recursive" && isFieldDeclaration v then
-          foldResolved field
-        else
-          substDeep (resolverFor field) {
+        let
+          strategy = schema.strategies.${field} or "replace";
+          subst = substDeep (resolverFor field) {
             inherit (schema) aspect;
             inherit field;
-          } v
+          } v;
+        in
+        if strategy == "recursive" && isFieldDeclaration v then
+          foldResolved strategy field (filter (l: l.value ? ${field}) layers)
+        else if strategy == "append" then
+          let
+            contributions = filter (l: l.value ? ${field}) layers;
+            hasWholeRef =
+              contributions != [ ]
+              && (
+                isFieldDeclaration schema.defaults.${field}
+                || builtins.any (l: isFieldDeclaration l.value.${field}) contributions
+              );
+          in
+          if hasWholeRef then foldResolved strategy field contributions else subst
+        else
+          subst
       ) (guard folded.value);
       provenance = guard folded.provenance;
       inherit violations;

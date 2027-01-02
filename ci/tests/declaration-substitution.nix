@@ -313,6 +313,213 @@ in
       expr = resShadow.value.font;
       expected = "concrete";
     };
+
+    # ── den-hoag-v81qx: whole reference in an `append` field ──
+    test-append-whole-ref-list-and-ordering = {
+      expr =
+        let
+          s = mkSchema fx.aspects.terminal {
+            ports = {
+              default = [ 0 ];
+              merge = "append";
+            };
+          };
+          ls = [
+            {
+              scope = { };
+              rendered = "l1";
+              via = null;
+              value = {
+                ports = [ 1 ];
+              };
+            }
+            {
+              scope = { };
+              rendered = "l2";
+              via = null;
+              value = {
+                ports = whole;
+              };
+            }
+            {
+              scope = { };
+              rendered = "l3";
+              via = null;
+              value = {
+                ports = [ 3 ];
+              };
+            }
+          ];
+          res = resolveOne { resolveRef = _: [ 2 ]; } s ls;
+        in
+        {
+          value = res.value.ports;
+          provHops = map (e: map (r: r.path) e.refs) res.provenance.ports;
+        };
+      expected = {
+        value = [
+          0
+          1
+          2
+          3
+        ];
+        provHops = [
+          [ ]
+          [ ]
+          [ [ "opts" ] ]
+          [ ]
+        ];
+      };
+    };
+
+    test-append-whole-ref-invalid-target-named-refusal = {
+      expr =
+        let
+          s = mkSchema fx.aspects.terminal {
+            ports = {
+              default = [ 1 ];
+              merge = "append";
+            };
+          };
+          ls = [
+            {
+              scope = { };
+              rendered = "l1";
+              via = null;
+              value = {
+                ports = whole;
+              };
+            }
+          ];
+          tryWith =
+            targetVal:
+            builtins.tryEval (
+              builtins.deepSeq (resolveOne { resolveRef = _: targetVal; } s ls).value.ports true
+            );
+        in
+        {
+          intTarget = (tryWith 42).success;
+          setTarget = (tryWith { a = 1; }).success;
+          refTarget = (tryWith whole).success;
+          unfoldedDefault =
+            (resolveOne { resolveRef = _: 42; } (mkSchema fx.aspects.terminal {
+              ports = {
+                default = whole;
+                merge = "append";
+              };
+            }) [ ]).value.ports;
+        };
+      expected = {
+        intTarget = false;
+        setTarget = false;
+        refTarget = false;
+        unfoldedDefault = 42;
+      };
+    };
+
+    test-append-whole-ref-lazy-unread-and-nested-controls = {
+      expr =
+        let
+          s = mkSchema fx.aspects.terminal {
+            ok = {
+              default = [ "a" ];
+              merge = "append";
+            };
+            unreadBad = {
+              default = [ 1 ];
+              merge = "append";
+            };
+          };
+          resLazy = resolveOne { resolveRef = _: builtins.abort "must-not-force-unread"; } s [
+            {
+              scope = { };
+              rendered = "l1";
+              via = null;
+              value = {
+                ok = [ "b" ];
+                unreadBad = whole;
+              };
+            }
+          ];
+          # Nested element ref alongside whole ref, plus resolveAll transitive append chain
+          elemRef = mkDeclaration fx.aspects.theme [ "p" ];
+          resNested =
+            resolveOne
+              {
+                resolveRef =
+                  { path, ... }:
+                  if path == [ "opts" ] then [ 2 ] else 99;
+              }
+              (mkSchema fx.aspects.terminal {
+                ports = {
+                  default = whole;
+                  merge = "append";
+                };
+              })
+              [
+                {
+                  scope = { };
+                  rendered = "l1";
+                  via = null;
+                  value = {
+                    ports = [
+                      1
+                      elemRef
+                    ];
+                  };
+                }
+              ];
+          all = genSettings.resolveAll [
+            {
+              schema = mkSchema fx.aspects.theme {
+                p = {
+                  default = [ 10 ];
+                  merge = "append";
+                };
+              };
+              layers = [ ];
+            }
+            {
+              schema = mkSchema fx.aspects.terminal {
+                ports = {
+                  default = [ 0 ];
+                  merge = "append";
+                };
+              };
+              layers = [
+                {
+                  scope = { };
+                  rendered = "l1";
+                  via = null;
+                  value = {
+                    ports = mkDeclaration fx.aspects.theme [ "p" ];
+                  };
+                }
+              ];
+            }
+          ];
+        in
+        {
+          lazyOk = resLazy.value.ok;
+          nested = resNested.value.ports;
+          resolveAllAppend = all.value.${fx.aspects.terminal.name}.ports;
+        };
+      expected = {
+        lazyOk = [
+          "a"
+          "b"
+        ];
+        nested = [
+          2
+          1
+          99
+        ];
+        resolveAllAppend = [
+          0
+          10
+        ];
+      };
+    };
     # a ref surviving under recursive at a sub-key is resolved as a unit.
     test-recursive-subkey-ref = {
       expr = resRec.value.opts;
